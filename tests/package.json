@@ -1,0 +1,16 @@
+{
+  "name": "rbac-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Postman/newman T01-T24 + Playwright frontend checks for the RBAC exercise",
+  "scripts": {
+    "build:collection": "node build-collection.js",
+    "test": "node run-newman.js",
+    "test:ui": "node ui-check.js"
+  },
+  "devDependencies": {
+    "newman": "^6.2.1",
+    "newman-reporter-htmlextra": "^1.23.1",
+    "playwright": "^1.49.0"
+  }
+}

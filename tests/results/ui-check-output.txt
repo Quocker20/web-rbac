@@ -1,0 +1,44 @@
+PASS  S03 wrong password shows server message  -> Email hoặc mật khẩu không đúng.
+PASS  no CDN/console errors on login page
+PASS  super-admin tabs  -> Người dùng|Vai trò|Hồ sơ của tôi
+PASS  S04 header shows name, email, role, title  -> Quản lý Người dùng & Phân quyền Nguyễn Văn A · 20225000@sis.hust.edu.vn · Quản trị viên tối cao Đăng xuất
+PASS  super-admin: + Thêm người dùng
+PASS  super-admin: has Xóa buttons
+PASS  super-admin: has Vai trò buttons
+PASS  own row marked (bạn)
+PASS  own row: Khóa disabled
+PASS  own row: Xóa disabled
+PASS  every API request has Authorization: Bearer  -> 2 requests
+PASS  pagination footer (5/page, page 1/2, Prev disabled)  -> Hiển thị: 5 10 20 dòng/trang · Tổng 10 Prev Trang 1/2 Next
+PASS  STT continuous across pages (page 2 starts at 6)  -> 6
+PASS  Next disabled on last page
+PASS  search 'gv.' returns 4 lecturer rows  -> 4
+PASS  add-user modal: 3 FE validation errors (email, fullName, password)  -> Email bắt buộc. | Họ tên tối thiểu 2 ký tự. | Tối thiểu 8 ký tự, có chữ hoa, chữ số và ký tự đặc biệt.
+PASS  S08 duplicate email error shown under Email  -> Email đã tồn tại.
+PASS  roles tab: + Thêm vai trò
+PASS  system roles have no Xóa button
+PASS  custom role has Sửa + Xóa
+PASS  S11 deleting in-use role shows 409 message toast  -> Vai trò đang được gán cho người dùng.
+PASS  role edit modal groups permissions by resource (3 groups)
+PASS  system role modal: all permission checkboxes disabled  -> 0
+PASS  create role via UI -> row appears
+PASS  delete unused custom role via UI (confirm dialog)
+PASS  profile shows 10 effective permissions
+PASS  deleting token then acting -> back to login with expiry message  -> Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.
+PASS  user-manager tabs
+PASS  user-manager: no Xóa button
+PASS  user-manager: has Vai trò (assign) buttons
+PASS  user-manager: + Thêm người dùng
+PASS  S05 own row Khóa disabled
+PASS  S09 super-admin role disabled w/ note  -> Quản trị viên tối cao (super-admin, 10 quyền) — vượt quyền của bạn
+PASS  S09b role badge updated after save (auditor/Kiểm toán)  -> 5 Đỗ Thị F 20225005@sis.hust.edu.vn Thành viênKiểm toán viên Hoạt động Sửa Khóa Vai trò
+PASS  own roles: cannot untick current role (disabled + note)  -> Quản lý người dùng (user-manager, 6 quyền) — không thể tự gỡ
+PASS  user-manager roles tab: no + Thêm vai trò / Sửa / Xóa
+PASS  auditor tabs
+PASS  auditor: read-only users table (no action buttons)  -> 0
+PASS  S06 member: only 'Hồ sơ của tôi' tab  -> Hồ sơ của tôi
+PASS  S06 member: no effective permissions listed
+PASS  S16 member console fetch POST /users -> 403 FORBIDDEN  -> 403 FORBIDDEN
+PASS  S14 mobile: page itself does not overflow horizontally; table-wrap scrolls  -> {"doc":375,"win":375,"wrap":[543,327]}
+PASS  S14 mobile: buttons >= 44x44
+PASS  S14 mobile modal ~95% width  -> 0.95

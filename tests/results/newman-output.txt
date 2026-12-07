@@ -1,0 +1,331 @@
+[server] ◇ injected env (0) from .env
+[server] [db] MONGODB_URI not set -> using mongodb-memory-server (dev only)
+[server] [db] connected
+[server] [db] empty in-memory database -> seeding
+[server] ◇ injected env (0) from .env
+[server] Seeded 10 permissions, 5 roles, 10 users
+[server] API listening on http://localhost:3001/api/v1
+(node:24352) [DEP0176] DeprecationWarning: fs.F_OK is deprecated, use fs.constants.F_OK instead
+(Use `node --trace-deprecation ...` to show where the warning was created)
+newman
+
+RBAC IT4409 - T01-T24
+
+□ 00 Setup (tokens, role ids, fixtures)
+└ S01 login super-admin
+  POST http://localhost:3001/api/v1/auth/tokens [200 OK, 544B, 391ms]
+  √  status is 200
+  √  Cache-Control: no-store
+  √  tokenType Bearer + accessToken
+
+└ S02 login user-manager
+  POST http://localhost:3001/api/v1/auth/tokens [200 OK, 544B, 106ms]
+  √  status is 200
+  √  Cache-Control: no-store
+  √  tokenType Bearer + accessToken
+
+└ S03 login auditor
+  POST http://localhost:3001/api/v1/auth/tokens [200 OK, 544B, 118ms]
+  √  status is 200
+  √  Cache-Control: no-store
+  √  tokenType Bearer + accessToken
+
+└ S04 login member
+  POST http://localhost:3001/api/v1/auth/tokens [200 OK, 544B, 116ms]
+  √  status is 200
+  √  Cache-Control: no-store
+  √  tokenType Bearer + accessToken
+
+└ S05 GET /roles (capture role ids)
+  GET http://localhost:3001/api/v1/roles?limit=100 [200 OK, 1.95kB, 277ms]
+  √  status is 200
+  √  seeded roles exist
+
+└ S06 GET /me as user-manager (capture own id)
+  GET http://localhost:3001/api/v1/me [200 OK, 755B, 9ms]
+  √  status is 200
+
+└ S07 create fixture user 'Nguyen Van Setup' (super-admin)
+  POST http://localhost:3001/api/v1/users [201 Created, 662B, 126ms]
+  √  status is 201
+
+□ T01-T05 Authentication & list
+└ T01 GET /users without token -> 401 UNAUTHENTICATED
+  GET http://localhost:3001/api/v1/users [401 Unauthorized, 414B, 4ms]
+  √  status is 401
+  √  error.code is UNAUTHENTICATED
+  √  error body is JSON { error: { code, message } }
+
+└ T02 GET /users as member -> 403 FORBIDDEN
+  GET http://localhost:3001/api/v1/users [403 Forbidden, 414B, 9ms]
+  √  status is 403
+  √  error.code is FORBIDDEN
+  √  error body is JSON { error: { code, message } }
+
+└ T03 GET /users?page=2&limit=3&sort=fullName as auditor -> 200 + meta
+  GET http://localhost:3001/api/v1/users?page=2&limit=3&sort=fullName [200 OK, 1.39kB, 31ms]
+  √  status is 200
+  √  meta correct
+  √  items have id (no _id/__v) and no passwordHash
+
+└ T04 GET /users?q=nguyen&status=active as auditor -> only matches
+  GET http://localhost:3001/api/v1/users?q=nguyen&status=active [200 OK, 677B, 23ms]
+  √  status is 200
+  √  at least one match, all match q and status
+
+└ T05 GET /users?limit=500 as auditor -> 400 INVALID_QUERY_PARAMETER
+  GET http://localhost:3001/api/v1/users?limit=500 [400 Bad Request, 502B, 8ms]
+  √  status is 400
+  √  error.code is INVALID_QUERY_PARAMETER
+  √  error body is JSON { error: { code, message } }
+  √  details present
+
+□ T06-T14 User creation / update / roles
+└ T06 POST /users valid as user-manager -> 201 + Location
+  POST http://localhost:3001/api/v1/users [201 Created, 662B, 121ms]
+  √  status is 201
+  √  Location header points to new user
+  √  response contains no passwordHash
+  √  default role is member
+
+└ T07 POST /users duplicate email as user-manager -> 409 EMAIL_ALREADY_EXISTS
+  POST http://localhost:3001/api/v1/users [409 Conflict, 373B, 10ms]
+  √  status is 409
+  √  error.code is EMAIL_ALREADY_EXISTS
+  √  error body is JSON { error: { code, message } }
+
+└ T08 POST /users password '123' as user-manager -> 400 WEAK_PASSWORD
+  POST http://localhost:3001/api/v1/users [400 Bad Request, 544B, 7ms]
+  √  status is 400
+  √  error.code is VALIDATION_ERROR
+  √  error body is JSON { error: { code, message } }
+  √  details has password: WEAK_PASSWORD
+
+└ T09 POST /users roleIds:[super-admin] as user-manager -> 403 PRIVILEGE_ESCALATION
+  POST http://localhost:3001/api/v1/users [403 Forbidden, 426B, 7ms]
+  √  status is 403
+  √  error.code is PRIVILEGE_ESCALATION
+  √  error body is JSON { error: { code, message } }
+
+└ T10 PATCH /users/:id {phone} as user-manager -> 200, others unchanged
+  PATCH http://localhost:3001/api/v1/users/6b17413e75e620c1b77d4c7c [200 OK, 607B, 24ms]
+  √  status is 200
+  √  phone updated, other fields unchanged
+  √  response contains no passwordHash
+
+└ T11 PATCH /users/:id {roles} as user-manager -> 400 FIELD_NOT_ALLOWED
+  PATCH http://localhost:3001/api/v1/users/6b17413e75e620c1b77d4c7c [400 Bad Request, 511B, 16ms]
+  √  status is 400
+  √  error.code is VALIDATION_ERROR
+  √  error body is JSON { error: { code, message } }
+  √  details has roles: FIELD_NOT_ALLOWED
+
+└ T12 PATCH /users/<self> {status:locked} as user-manager -> 403 SELF_ACTION_FORBIDDEN
+  PATCH http://localhost:3001/api/v1/users/6b17413775e620c1b77d4c72 [403 Forbidden, 408B, 12ms]
+  √  status is 403
+  √  error.code is SELF_ACTION_FORBIDDEN
+  √  error body is JSON { error: { code, message } }
+
+└ T13a PUT /users/:id/roles/<auditor> (1st) -> 204
+  PUT http://localhost:3001/api/v1/users/6b17413e75e620c1b77d4c7c/roles/6b17413775e620c1b77d4c6e [204 No Content, 189B, 30ms]
+  √  status is 204
+  √  empty body
+
+└ T13b PUT /users/:id/roles/<auditor> (2nd) -> 204
+  PUT http://localhost:3001/api/v1/users/6b17413e75e620c1b77d4c7c/roles/6b17413775e620c1b77d4c6e [204 No Content, 189B, 27ms]
+  √  status is 204
+  √  empty body
+
+└ T13c GET /users/:id/roles -> auditor appears exactly once
+  GET http://localhost:3001/api/v1/users/6b17413e75e620c1b77d4c7c/roles [200 OK, 476B, 9ms]
+  √  status is 200
+  √  no duplicate auditor
+
+└ T14 PUT /users/:id/roles/<super-admin> as user-manager -> 403 PRIVILEGE_ESCALATION
+  PUT http://localhost:3001/api/v1/users/6b17413e75e620c1b77d4c7c/roles/6b17413775e620c1b77d4c6c [403 Forbidden, 426B, 31ms]
+  √  status is 403
+  √  error.code is PRIVILEGE_ESCALATION
+  √  error body is JSON { error: { code, message } }
+
+□ T15-T18 Revocation, delete, ids
+└ T15a create user A with role user-manager (super-admin)
+  POST http://localhost:3001/api/v1/users [201 Created, 677B, 117ms]
+  √  status is 201
+
+└ T15b login as A (old token)
+  POST http://localhost:3001/api/v1/auth/tokens [200 OK, 544B, 106ms]
+  √  status is 200
+  √  Cache-Control: no-store
+  √  tokenType Bearer + accessToken
+
+└ T15c GET /users with A's token (precondition) -> 200
+  GET http://localhost:3001/api/v1/users [200 OK, 3.76kB, 14ms]
+  √  status is 200
+
+└ T15d super-admin removes user-manager role of A -> 204
+  DELETE http://localhost:3001/api/v1/users/6b17413f75e620c1b77d4c7d/roles/6b17413775e620c1b77d4c6d [204 No Content, 189B, 13ms]
+  √  status is 204
+
+└ T15 GET /users with A's OLD token -> 403 immediately
+  GET http://localhost:3001/api/v1/users [403 Forbidden, 414B, 7ms]
+  √  status is 403
+  √  error.code is FORBIDDEN
+  √  error body is JSON { error: { code, message } }
+
+└ T16 DELETE /users/:id as user-manager -> 403 FORBIDDEN
+  DELETE http://localhost:3001/api/v1/users/6b17413e75e620c1b77d4c7c [403 Forbidden, 416B, 5ms]
+  √  status is 403
+  √  error.code is FORBIDDEN
+  √  error body is JSON { error: { code, message } }
+
+└ T17a DELETE /users/:id as super-admin -> 204
+  DELETE http://localhost:3001/api/v1/users/6b17413e75e620c1b77d4c7c [204 No Content, 189B, 13ms]
+  √  status is 204
+  √  empty body
+
+└ T17b GET /users/:id after delete -> 404 USER_NOT_FOUND
+  GET http://localhost:3001/api/v1/users/6b17413e75e620c1b77d4c7c [404 Not Found, 379B, 8ms]
+  √  status is 404
+  √  error.code is USER_NOT_FOUND
+  √  error body is JSON { error: { code, message } }
+
+└ T17c login as deleted user -> 401
+  POST http://localhost:3001/api/v1/auth/tokens [401 Unauthorized, 393B, 106ms]
+  √  status is 401
+  √  error.code is INVALID_CREDENTIALS
+  √  error body is JSON { error: { code, message } }
+
+└ T18 GET /users/abc as super-admin -> 404 USER_NOT_FOUND (not 500)
+  GET http://localhost:3001/api/v1/users/abc [404 Not Found, 379B, 7ms]
+  √  status is 404
+  √  error.code is USER_NOT_FOUND
+  √  error body is JSON { error: { code, message } }
+
+□ T19-T24 Roles & misc
+└ T19 POST /roles duplicate code as super-admin -> 409 ROLE_CODE_EXISTS
+  POST http://localhost:3001/api/v1/roles [409 Conflict, 376B, 8ms]
+  √  status is 409
+  √  error.code is ROLE_CODE_EXISTS
+  √  error body is JSON { error: { code, message } }
+
+└ T20 PUT /roles/<member>/permissions as super-admin -> 409 SYSTEM_ROLE_PROTECTED
+  PUT http://localhost:3001/api/v1/roles/6b17413775e620c1b77d4c6f/permissions [409 Conflict, 413B, 10ms]
+  √  status is 409
+  √  error.code is SYSTEM_ROLE_PROTECTED
+  √  error body is JSON { error: { code, message } }
+
+└ T21 DELETE /roles/<tro-giang, in use> as super-admin -> 409 ROLE_IN_USE
+  DELETE http://localhost:3001/api/v1/roles/6b17413775e620c1b77d4c70 [409 Conflict, 389B, 11ms]
+  √  status is 409
+  √  error.code is ROLE_IN_USE
+  √  error body is JSON { error: { code, message } }
+
+└ T22 PUT /roles/<tro-giang>/permissions 'users:fly' as super-admin -> 400 PERMISSION_NOT_FOUND
+  PUT http://localhost:3001/api/v1/roles/6b17413775e620c1b77d4c70/permissions [400 Bad Request, 510B, 12ms]
+  √  status is 400
+  √  error.code is PERMISSION_NOT_FOUND
+  √  error body is JSON { error: { code, message } }
+
+└ T23 GET /users as member with X-User-Role: admin -> still 403
+  GET http://localhost:3001/api/v1/users [403 Forbidden, 414B, 10ms]
+  √  status is 403
+  √  error.code is FORBIDDEN
+  √  error body is JSON { error: { code, message } }
+
+└ T24 POST /users malformed JSON as user-manager -> 400 MALFORMED_JSON
+  POST http://localhost:3001/api/v1/users [400 Bad Request, 381B, 4ms]
+  √  status is 400
+  √  error.code is MALFORMED_JSON
+  √  error body is JSON { error: { code, message } }
+
+□ Extra Step-1 auth checks (8.2)
+└ E1 login wrong password -> 401 INVALID_CREDENTIALS
+  POST http://localhost:3001/api/v1/auth/tokens [401 Unauthorized, 393B, 112ms]
+  √  status is 401
+  √  error.code is INVALID_CREDENTIALS
+  √  error body is JSON { error: { code, message } }
+
+└ E2 login unknown email -> 401, same message
+  POST http://localhost:3001/api/v1/auth/tokens [401 Unauthorized, 393B, 110ms]
+  √  status is 401
+  √  error.code is INVALID_CREDENTIALS
+  √  error body is JSON { error: { code, message } }
+  √  same message as wrong password
+
+└ E3 login missing password -> 400 VALIDATION_ERROR REQUIRED
+  POST http://localhost:3001/api/v1/auth/tokens [400 Bad Request, 462B, 4ms]
+  √  status is 400
+  √  error.code is VALIDATION_ERROR
+  √  error body is JSON { error: { code, message } }
+  √  details has password: REQUIRED
+
+└ E4 login grantType != password -> 400 UNSUPPORTED
+  POST http://localhost:3001/api/v1/auth/tokens [400 Bad Request, 489B, 5ms]
+  √  status is 400
+  √  error.code is VALIDATION_ERROR
+  √  error body is JSON { error: { code, message } }
+  √  details has grantType: UNSUPPORTED
+
+└ E5 GET /me without header -> 401 UNAUTHENTICATED
+  GET http://localhost:3001/api/v1/me [401 Unauthorized, 414B, 4ms]
+  √  status is 401
+  √  error.code is UNAUTHENTICATED
+  √  error body is JSON { error: { code, message } }
+
+└ E6 GET /me with token tampered by 1 char -> 401 INVALID_TOKEN
+  GET http://localhost:3001/api/v1/me [401 Unauthorized, 371B, 3ms]
+  √  status is 401
+  √  error.code is INVALID_TOKEN
+  √  error body is JSON { error: { code, message } }
+
+└ E7 GET /me valid -> 200 with permissions, no passwordHash
+  GET http://localhost:3001/api/v1/me [200 OK, 818B, 7ms]
+  √  status is 200
+  √  response contains no passwordHash
+  √  permissions sorted array incl. all 10 for super-admin
+
+└ E8a find + lock user 20225005 (user-manager)
+  GET http://localhost:3001/api/v1/users?q=20225005 [200 OK, 667B, 15ms]
+  √  status is 200
+
+└ E8b PATCH lock 20225005 -> 200 locked
+  PATCH http://localhost:3001/api/v1/users/6b17413875e620c1b77d4c76 [200 OK, 597B, 27ms]
+  √  status is 200
+  √  locked
+
+└ E8 locked account login -> 403 ACCOUNT_LOCKED
+  POST http://localhost:3001/api/v1/auth/tokens [403 Forbidden, 374B, 122ms]
+  √  status is 403
+  √  error.code is ACCOUNT_LOCKED
+  √  error body is JSON { error: { code, message } }
+
+└ E9 unknown endpoint -> 404 ENDPOINT_NOT_FOUND
+  GET http://localhost:3001/api/v1/nope [404 Not Found, 394B, 2ms]
+  √  status is 404
+  √  error.code is ENDPOINT_NOT_FOUND
+  √  error body is JSON { error: { code, message } }
+
+└ E10 GET /permissions as super-admin -> 200 (10 entries)
+  GET http://localhost:3001/api/v1/permissions [200 OK, 1.42kB, 7ms]
+  √  status is 200
+  √  10 permissions
+
+┌─────────────────────────┬───────────────────┬──────────────────┐
+│                         │          executed │           failed │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              iterations │                 1 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│                requests │                51 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│            test-scripts │                51 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│      prerequest-scripts │                 3 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              assertions │               140 │                0 │
+├─────────────────────────┴───────────────────┴──────────────────┤
+│ total run duration: 6.6s                                       │
+├────────────────────────────────────────────────────────────────┤
+│ total data received: 15.41kB (approx)                          │
+├────────────────────────────────────────────────────────────────┤
+│ average response time: 46ms [min: 2ms, max: 391ms, s.d.: 72ms] │
+└────────────────────────────────────────────────────────────────┘

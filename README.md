@@ -2,6 +2,12 @@
 
 Backend: Node.js, Express 5, MongoDB, Mongoose, bcryptjs, jsonwebtoken. Frontend: single-file React 18 + Axios via CDN.
 
+## Online
+
+- App: https://www.anhvanhxy.id.vn/backend-assignment/
+- API: https://web-rbac-api.vercel.app/api/v1
+- On Vercel the backend needs `MONGODB_URI`; an empty database is seeded on first request.
+
 ## Setup
 ```bash
 cd backend

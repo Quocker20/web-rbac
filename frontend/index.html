@@ -72,7 +72,9 @@
 const { useState, useEffect, useCallback, useRef } = React;
 
 // ===== Cấu hình: chỉ đổi API_BASE khi dùng Backend khác =====
-const API_BASE = "http://localhost:3001/api/v1";
+const API_BASE = ["localhost", "127.0.0.1"].includes(location.hostname)
+  ? "http://localhost:3001/api/v1"
+  : "https://web-rbac-api.vercel.app/api/v1";
 // sessionStorage: mất khi đóng tab nên ít tồn tại lâu hơn localStorage (cả hai đều đọc được nếu bị XSS).
 const TOKEN_KEY = "rbac_token";
 const NETWORK_MSG = "Không kết nối được máy chủ (kiểm tra server, mạng hoặc CORS).";

@@ -1,21 +1,30 @@
 // Vercel serverless entry. Local development still uses server.js.
+const crypto = require("crypto");
 const mongoose = require("mongoose");
 const { app } = require("../server");
+const { seed } = require("../seed");
+const User = require("../models/User");
 
-let connecting = null;
+let ready = null;
+
+async function init() {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) throw new Error("MONGODB_URI must be set");
+  // Without an explicit JWT_SECRET, derive one from the server-only connection string.
+  process.env.JWT_SECRET ||= crypto.createHmac("sha256", uri).update("rbac-jwt").digest("hex");
+  await mongoose.connect(uri, { dbName: "it4409_rbac", serverSelectionTimeoutMS: 8000 });
+  // First run on an empty database: load the demo data.
+  if ((await User.countDocuments()) === 0) await seed();
+}
 
 module.exports = async (req, res) => {
   try {
-    const uri = process.env.MONGODB_URI;
-    if (!uri || !process.env.JWT_SECRET) throw new Error("MONGODB_URI and JWT_SECRET must be set");
-    // Reuse the connection between warm invocations; retry after a failure.
-    if (!connecting || mongoose.connection.readyState === 0) {
-      connecting = mongoose.connect(uri, { serverSelectionTimeoutMS: 8000 }).catch((err) => {
-        connecting = null;
-        throw err;
-      });
-    }
-    await connecting;
+    // Reused between warm invocations; retried after a failure.
+    ready ||= init().catch((err) => {
+      ready = null;
+      throw err;
+    });
+    await ready;
   } catch (err) {
     console.error(err);
     res.statusCode = 500;
